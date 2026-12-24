@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <title>Energy Tariff</title>
+  <defs>
+    <linearGradient id="tag" gradientUnits="userSpaceOnUse" x1="70" y1="225" x2="214" y2="9">
+      <stop stop-color="#3548c8"/>
+      <stop offset=".5" stop-color="#0872c4"/>
+      <stop offset="1" stop-color="#00b49a"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#tag)" fill-rule="evenodd" d="M157 0H222C241 0 256 15 256 34V99C256 114 250 127 240 137L131 246C118 259.33 96 259.33 83 246L10 173C-3.33 160-3.33 138 10 125L119 16C129 6 142 0 157 0ZM222 54a20 20 0 1 1-40 0 20 20 0 1 1 40 0Z"/>
+  <path fill="#fff" d="M131 67C135 63 142 66 140 72L122 127H157C163 127 166 134 162 138L90 218C86 222 79 219 81 213L99 158H64C58 158 55 151 59 147Z"/>
+</svg>
