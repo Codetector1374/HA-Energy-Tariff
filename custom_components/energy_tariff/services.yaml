@@ -1,0 +1,20 @@
+recalculate:
+  name: Recalculate tariff history
+  description: Reprice recorded hours from the selected local date through the last posted hour. This replaces the tariff's cost and credit history, not the physical meter data.
+  fields:
+    entry_id:
+      name: Tariff
+      required: true
+      selector:
+        config_entry:
+          integration: energy_tariff
+    start:
+      name: First day to recalculate
+      required: true
+      selector:
+        date:
+    confirm:
+      name: Replace calculated history
+      required: true
+      selector:
+        boolean:

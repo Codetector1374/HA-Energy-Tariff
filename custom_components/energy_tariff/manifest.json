@@ -1,0 +1,10 @@
+{
+  "domain": "energy_tariff",
+  "name": "Energy Tariff",
+  "codeowners": ["@Codetector1374"],
+  "config_flow": true,
+  "dependencies": ["file_upload", "recorder"],
+  "integration_type": "service",
+  "iot_class": "calculated",
+  "version": "1.0.0"
+}

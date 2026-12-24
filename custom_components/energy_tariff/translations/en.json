@@ -1,0 +1,221 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Set up electricity accounting",
+        "description": "Choose cumulative grid meters in kWh. Enter unused credits as positive amounts at the start of the first plan. The billing day and opening balances are fixed after setup. You can upload export prices in Configure after setup.",
+        "data": {
+          "name": "Account name",
+          "import_entity": "Grid import (kWh)",
+          "export_entity": "Grid export (kWh, optional)",
+          "billing_day": "First day of each billing cycle (1–31)",
+          "opening_generation": "Opening generation credit (USD)",
+          "opening_delivery": "Opening delivery credit (USD)",
+          "opening_bonus": "Opening bonus credit (USD)"
+        }
+      },
+      "plan": {
+        "title": "Rate plan and charges",
+        "description": "The first plan starts accounting, including backfill. During setup, add versions in date order, oldest first. Dates take effect at local midnight. Enter percentages as numbers, e.g. 5 for 5%.",
+        "data": {
+          "name": "Plan name",
+          "start": "Effective date",
+          "holidays": "Holiday dates (YYYY-MM-DD, comma-separated)",
+          "daily": "Daily charge (USD/day)",
+          "monthly": "Monthly charge (USD)",
+          "adjustment": "Import adjustment (USD/kWh, positive or negative)",
+          "non_bypassable": "Non-bypassable charge (USD/kWh)",
+          "tax_percent": "Delivery tax (%)",
+          "generation_tax_percent": "Generation tax (%)",
+          "net_generation_tax": "Deduct this period’s generation export credits before calculating generation tax",
+          "generation_surcharge": "Generation surcharge (USD/kWh)",
+          "bonus": "Fixed export bonus (USD/kWh)"
+        }
+      },
+      "period": {
+        "title": "Rate period",
+        "description": "For a flat rate, keep every month and day selected and use 00:00–24:00. For time-of-use rates, add a period for each range. Split overnight ranges at midnight. Listed holidays replace their weekday.",
+        "data": {
+          "name": "Period or season name",
+          "months": "Months (1 = January, 12 = December)",
+          "days": "Days",
+          "start": "From (local time)",
+          "end": "Until (exclusive)",
+          "delivery": "Delivery (USD/kWh)",
+          "generation": "Generation (USD/kWh)"
+        }
+      },
+      "schedule": {
+        "title": "Review schedule",
+        "description": "**{name}** from {start}\n\nCover each hour exactly once. Listed prices are delivery + generation.\n\n{rules}\n\n{error}",
+        "menu_options": {
+          "add": "Add period",
+          "change": "Edit period",
+          "remove": "Remove period",
+          "plan": "Edit plan and charges",
+          "another": "Keep this version and copy it to a later date",
+          "save": "Save and finish setup"
+        }
+      },
+      "change": {
+        "title": "Choose a period to edit",
+        "data": {
+          "period": "Period"
+        }
+      },
+      "remove": {
+        "title": "Remove a period from this draft",
+        "data": {
+          "period": "Period to remove"
+        }
+      }
+    },
+    "error": {
+      "blank": "Enter a name.",
+      "invalid_meter": "Choose an existing cumulative sensor measured in kWh.",
+      "same_meter": "Choose a different sensor for exports.",
+      "integer": "Enter a whole number.",
+      "invalid_date": "Enter valid dates separated by commas, for example 2027-01-01, 2027-12-25.",
+      "immutable": "Existing history is locked. Choose a future date.",
+      "duplicate": "A version already starts on this date. Choose another date.",
+      "time_order": "Choose an end after the start. Split overnight ranges at midnight.",
+      "empty_selection": "Select at least one item.",
+      "chronological": "Choose a date later than the previous version.",
+      "invalid_balance": "Enter a finite credit balance."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Configure Energy Tariff",
+        "description": "Each version applies until the next effective date. Current and past rates are locked.",
+        "menu_options": {
+          "history": "View rate history and recalculation instructions",
+          "clone": "Create a version from an existing plan",
+          "edit": "Edit a future plan",
+          "export": "Import hourly export prices"
+        }
+      },
+      "history": {
+        "title": "Rate history",
+        "description": "Active versions are in bold. Dates are local and inclusive.\n\n**Import plans**\n\n{plans}\n\n**Export tables**\n\n{exports}\n\nWithout a table, only the fixed bonus applies.\n\nTo replace recorded hours, explicitly run `energy_tariff.recalculate` with `entry_id`, a local `start` date and `confirm: true`. This recalculates through the last closed hour.\n\nEntry ID: `{entry_id}`"
+      },
+      "clone": {
+        "title": "Copy an import plan",
+        "description": "Choose a plan to copy, then set a new effective date and edit its rates.",
+        "data": {
+          "version": "Source version"
+        }
+      },
+      "edit": {
+        "title": "Edit a future import plan",
+        "data": {
+          "version": "Scheduled version"
+        }
+      },
+      "plan": {
+        "title": "Rate plan and charges",
+        "description": "The first plan starts accounting, including backfill. Later versions must start in the future. Dates take effect at local midnight. Enter percentages as numbers, e.g. 5 for 5%.",
+        "data": {
+          "name": "Plan name",
+          "start": "Effective date",
+          "holidays": "Holiday dates (YYYY-MM-DD, comma-separated)",
+          "daily": "Daily charge (USD/day)",
+          "monthly": "Monthly charge (USD)",
+          "adjustment": "Import adjustment (USD/kWh, positive or negative)",
+          "non_bypassable": "Non-bypassable charge (USD/kWh)",
+          "tax_percent": "Delivery tax (%)",
+          "generation_tax_percent": "Generation tax (%)",
+          "net_generation_tax": "Deduct this period’s generation export credits before calculating generation tax",
+          "generation_surcharge": "Generation surcharge (USD/kWh)",
+          "bonus": "Fixed export bonus (USD/kWh)"
+        }
+      },
+      "period": {
+        "title": "Rate period",
+        "description": "For a flat rate, keep every month and day selected and use 00:00–24:00. For time-of-use rates, add a period for each range. Split overnight ranges at midnight. Listed holidays replace their weekday.",
+        "data": {
+          "name": "Period or season name",
+          "months": "Months (1 = January, 12 = December)",
+          "days": "Days",
+          "start": "From (local time)",
+          "end": "Until (exclusive)",
+          "delivery": "Delivery (USD/kWh)",
+          "generation": "Generation (USD/kWh)"
+        }
+      },
+      "schedule": {
+        "title": "Review schedule",
+        "description": "**{name}** from {start}\n\nCover each hour exactly once. Listed prices are delivery + generation.\n\n{rules}\n\n{error}",
+        "menu_options": {
+          "add": "Add period",
+          "change": "Edit period",
+          "remove": "Remove period",
+          "plan": "Edit plan and charges",
+          "save": "Save version"
+        }
+      },
+      "change": {
+        "title": "Choose a period to edit",
+        "data": {
+          "period": "Period"
+        }
+      },
+      "remove": {
+        "title": "Remove a period from this draft",
+        "data": {
+          "period": "Period to remove"
+        }
+      },
+      "export": {
+        "title": "Upload export prices",
+        "description": "Upload a PG&E rate archive or CSV with timestamp,delivery,generation in USD/kWh. Use hourly timestamps with a UTC offset or Z. Vintage selects the rate year in the archive. Include generation only if these rates apply to your provider. Re-upload the file if validation fails.\n\n{detail}",
+        "data": {
+          "name": "Export table name",
+          "start": "Effective date (local midnight)",
+          "file": "Hourly CSV or ZIP archive",
+          "vintage": "Archive vintage year",
+          "include_generation": "Include generation credits"
+        }
+      },
+      "preview": {
+        "title": "Confirm export prices",
+        "description": "**{name}** from {start} (local date)\n\n{hours} hourly prices. First hour: {first}. Last hour: {last} (UTC). Check that coverage matches your dates.\n\n**Future table to replace:** {replaced}\n\nLeave confirmation off to discard this upload.\n\nTo replace recorded hours, explicitly run `energy_tariff.recalculate` with `entry_id`, a local `start` date and `confirm: true`. This recalculates through the last closed hour.",
+        "data": {
+          "confirm": "Activate this table and replace any listed future table"
+        }
+      }
+    },
+    "error": {
+      "blank": "Enter a name.",
+      "invalid_meter": "Choose an existing cumulative sensor measured in kWh.",
+      "same_meter": "Choose a different sensor for exports.",
+      "integer": "Enter a whole number.",
+      "invalid_date": "Enter valid dates separated by commas, for example 2027-01-01, 2027-12-25.",
+      "immutable": "Existing history is locked. Choose a future date.",
+      "duplicate": "A version already starts on this date. Choose another date.",
+      "time_order": "Choose an end after the start. Split overnight ranges at midnight.",
+      "empty_selection": "Select at least one item.",
+      "invalid_file": "Cannot read this table. Check its format and hourly coverage."
+    },
+    "abort": {
+      "immutable": "This version has become active. Start again with a future date.",
+      "discarded": "The upload was discarded. No rates were changed.",
+      "changed": "The account was changed elsewhere. Reopen configuration and try again."
+    }
+  },
+  "selector": {
+    "days": {
+      "options": {
+        "0": "Monday",
+        "1": "Tuesday",
+        "2": "Wednesday",
+        "3": "Thursday",
+        "4": "Friday",
+        "5": "Saturday",
+        "6": "Sunday",
+        "7": "Holiday"
+      }
+    }
+  }
+}
