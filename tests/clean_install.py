@@ -97,6 +97,41 @@ async def exercise(hass, directory):
         assert len(records) == hours and all(abs(r['change'] - price) < 1e-8 for r in records), records[:2]
     assert any(s.state == '0.25' and s.attributes.get('unit_of_measurement') == 'USD/kWh'
                for s in hass.states.async_all('sensor'))
+    before = entry.runtime_data.state['ledger'].copy()
+    previous = start - timedelta(days=32)
+    async_import_statistics(hass, {
+        'source': 'recorder', 'statistic_id': 'sensor.old_grid', 'unit_class': 'energy',
+        'unit_of_measurement': 'kWh', 'name': None, 'has_sum': True,
+        'mean_type': StatisticMeanType.NONE,
+    }, [{'start': previous + (i - 1) * HOUR, 'state': i, 'sum': i} for i in range(769)])
+    await recorder.async_block_till_done()
+    for days, amount in [(1, 0.35), (32, 0.2)]:
+        options = await manager.options.async_init(entry.entry_id)
+        for payload in [
+            {'next_step_id': 'prepend'},
+            {'name': 'Earlier', 'start': (start - days * timedelta(days=1)).date().isoformat()},
+            {'next_step_id': 'change'}, {'period': '0'},
+            {'name': 'Early', 'delivery': 0.12, 'bundled': amount},
+            {'next_step_id': 'save'},
+        ]:
+            options = await manager.options.async_configure(options['flow_id'], payload)
+        await hass.async_block_till_done()
+        assert options['type'] == 'create_entry', options
+    for _ in range(2):
+        await hass.services.async_call(DOMAIN, 'recalculate', {
+            'entry_id': entry.entry_id, 'start': previous.date().isoformat(),
+            'previous_imports': ['sensor.old_grid'], 'confirm': True, 'extend_export': True,
+        }, blocking=True)
+        await recorder.async_block_till_done()
+        assert entry.runtime_data.state['ledger'] == before
+        sid = entry.runtime_data.ids['cost']
+        back = await recorder.async_add_executor_job(statistics_during_period, hass,
+            previous - HOUR, start + HOUR, {sid}, 'hour', None, {'change', 'sum'})
+        assert len(back[sid]) == 770 and back[sid][0]['sum'] == 0
+        for i, row in enumerate(back[sid][1:]):
+            expected = 0.2 if i < 744 else 0.35 if i < 767 else 0 if i == 767 else 0.5
+            assert abs(row['change'] - expected) < 1e-7, (i, row)
+    print('Verified two historical plans, meter precedence, repeat replay and protected opening balances')
     print(f'Verified native setup, upload, explicit replay, reload and {hours} hourly cost/credit pairs')
 
 

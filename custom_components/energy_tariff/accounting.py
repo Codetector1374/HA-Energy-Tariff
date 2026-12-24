@@ -37,8 +37,9 @@ class Prices:
         rates = self.export_at(local)
         data = {
             'plan': plan['name'], 'period': rule['name'], 'next_change': change,
-            'import_price': round(rule['delivery'] + rule['generation'] + plan['adjustment']
-                                  + plan['non_bypassable'] + plan['generation_surcharge'], 9),
+            'import_price': rule.get('bundled', round(
+                rule['delivery'] + rule['generation'] + plan['adjustment']
+                + plan['non_bypassable'] + plan['generation_surcharge'], 9)),
         }
         if self.config.get('export_entity') and (
             rates is not None or plans.plan_at(self.config['exports'], local) is None

@@ -42,7 +42,8 @@
           "start": "From (local time)",
           "end": "Until (exclusive)",
           "delivery": "Delivery (USD/kWh)",
-          "generation": "Generation (USD/kWh)"
+          "generation": "Generation (USD/kWh)",
+          "bundled": "Dashboard import price including adjustments (USD/kWh, optional; does not affect billing)"
         }
       },
       "schedule": {
@@ -77,6 +78,7 @@
       "integer": "Enter a whole number.",
       "invalid_date": "Enter valid dates separated by commas, for example 2027-01-01, 2027-12-25.",
       "immutable": "Existing history is locked. Choose a future date.",
+      "not_earlier": "Choose a date before the earliest saved plan.",
       "duplicate": "A version already starts on this date. Choose another date.",
       "time_order": "Choose an end after the start. Split overnight ranges at midnight.",
       "empty_selection": "Select at least one item.",
@@ -92,13 +94,14 @@
         "menu_options": {
           "history": "View rate history and recalculation instructions",
           "clone": "Create a version from an existing plan",
+          "prepend": "Add an earlier historical plan (dashboard only)",
           "edit": "Edit a future plan",
           "export": "Import hourly export prices"
         }
       },
       "history": {
         "title": "Rate history",
-        "description": "Active versions are in bold. Dates are local and inclusive.\n\n**Import plans**\n\n{plans}\n\n**Export tables**\n\n{exports}\n\nWithout a table, only the fixed bonus applies.\n\nTo replace recorded hours, explicitly run `energy_tariff.recalculate` with `entry_id`, a local `start` date and `confirm: true`. This recalculates through the last closed hour.\n\nEntry ID: `{entry_id}`"
+        "description": "Active versions are in bold. Billing checkpoint: {checkpoint}.\n\n**Import plans**\n\n{plans}\n\n**Export tables**\n\n{exports}\n\nRun `energy_tariff.recalculate` with `entry_id`, a local `start` date and `confirm: true`. Use the earliest historical start to backfill dashboard statistics up to the checkpoint, without changing billing. Dates on or after the checkpoint recalculate through the last closed hour.\n\nEntry ID: `{entry_id}`"
       },
       "clone": {
         "title": "Copy an import plan",
@@ -115,7 +118,7 @@
       },
       "plan": {
         "title": "Rate plan and charges",
-        "description": "The first plan starts accounting, including backfill. Later versions must start in the future. Dates take effect at local midnight. Enter percentages as numbers, e.g. 5 for 5%.",
+        "description": "Prepend plans newest to oldest, before the earliest saved date. Other changes must start in the future. Rates start at local midnight. Enter 5 for 5%.",
         "data": {
           "name": "Plan name",
           "start": "Effective date",
@@ -141,7 +144,8 @@
           "start": "From (local time)",
           "end": "Until (exclusive)",
           "delivery": "Delivery (USD/kWh)",
-          "generation": "Generation (USD/kWh)"
+          "generation": "Generation (USD/kWh)",
+          "bundled": "Dashboard import price including adjustments (USD/kWh, optional; does not affect billing)"
         }
       },
       "schedule": {
@@ -193,6 +197,7 @@
       "integer": "Enter a whole number.",
       "invalid_date": "Enter valid dates separated by commas, for example 2027-01-01, 2027-12-25.",
       "immutable": "Existing history is locked. Choose a future date.",
+      "not_earlier": "Choose a date before the earliest saved plan.",
       "duplicate": "A version already starts on this date. Choose another date.",
       "time_order": "Choose an end after the start. Split overnight ranges at midnight.",
       "empty_selection": "Select at least one item.",

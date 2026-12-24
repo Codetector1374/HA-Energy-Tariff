@@ -68,15 +68,21 @@ class TariffCoordinator(DataUpdateCoordinator):
         data = await self.hass.async_add_executor_job(self.prices.current, now.astimezone(self.tz))
         totals = self.state['ledger']
         data.update(totals, missing=self.state['missing'], first_missing=self.state['first_missing'],
+                    historical_missing=self.state.get('historical_missing'),
                     net=round(totals['cost'] - totals['value'], 9))
         if totals['cycle']:
             data['through'] = datetime.fromtimestamp(self.state['next'], UTC)
         return data
 
-    async def recalculate(self, start):
+    async def recalculate(self, start, imports, exports, extend):
         async with self.lock:
             if self.closed:
                 raise ValueError('Entry is unloading')
+            if start.isoformat() < self.settings['plans'][0]['start']:
+                await self._backfill(start, imports, exports, extend)
+                return
+            if imports or exports or extend:
+                raise ValueError('Historical meter and export overrides require a pre-checkpoint date')
             days = await self.snapshots.async_load() or {}
             if start.isoformat() not in days:
                 raise ValueError('Choose a date within the recorded billing history')
@@ -89,6 +95,80 @@ class TariffCoordinator(DataUpdateCoordinator):
             await self.store.async_save(self.state)
             await self._resume_replay()
             self.async_set_updated_data(await self._values(dt_util.utcnow()))
+
+    async def _backfill(self, start, imports, exports, extend):
+        plans = self.settings.get('historical_plans', [])
+        if not plans or plans[0]['start'] != start.isoformat():
+            raise ValueError('Start at the earliest saved historical plan')
+        settings = dict(self.settings, plans=plans)
+        if extend:
+            if not settings['exports']:
+                raise ValueError('No export table available')
+            first, *rest = settings['exports']
+            settings['exports'] = [dict(first, start=min(first['start'], start.isoformat())), *rest]
+        sources = {settings['import_entity']: imports}
+        if meter := settings.get('export_entity'):
+            sources[meter] = exports
+        elif exports:
+            raise ValueError('No export meter configured')
+        ids = set(sources)
+        for previous in sources.values():
+            if ids.intersection(previous):
+                raise ValueError('A meter cannot be assigned twice')
+            ids.update(previous)
+        prices = Prices(settings, self.prices.directory)
+        state = initial(settings, self.tz)
+        cursor = datetime.fromtimestamp(state['next'], UTC)
+        end = datetime.fromtimestamp(initial(self.settings, self.tz)['next'], UTC)
+        recorder = get_instance(self.hass)
+        # State is the original live counter. Only the Recorder sum includes
+        # pre-checkpoint consumption. Using state makes repeat backfills idempotent.
+        live = await recorder.async_add_executor_job(
+            statistics_during_period, self.hass, end, datetime.fromtimestamp(self.state['next'], UTC),
+            set(self.ids.values()), 'hour', None, {'state'})
+        if any(len(live.get(sid, ())) != (self.state['next'] - end.timestamp()) // 3600
+               or any(r.get('state') is None for r in live.get(sid, ())) for sid in self.ids.values()):
+            raise ValueError('Cannot rebase incomplete live hourly cost statistics')
+        begin = cursor
+        while begin < end:
+            stop = min(begin + timedelta(days=31), end)
+            raw = await recorder.async_add_executor_job(
+                statistics_during_period, self.hass, begin, stop, ids, 'hour', {'energy': 'kWh'}, {'change'})
+            rows = {}
+            for current, previous in sources.items():
+                selection = {}
+                for sensor in [current, *previous]:
+                    for row in raw.get(sensor, ()):
+                        selection.setdefault(row['start'], row)
+                rows[current] = selection.values()
+            state, _, postings = await self.hass.async_add_executor_job(
+                book, prices, state, stop, self.tz, rows)
+            for i, key in enumerate(self.ids, 1):
+                stats = [{'start': row[0], 'state': row[i], 'sum': row[i]} for row in postings]
+                if begin == cursor:
+                    stats.insert(0, {'start': begin - HOUR, 'state': 0, 'sum': 0})
+                self._publish(key, stats)
+            await recorder.async_block_till_done()
+            begin = stop
+        offsets = {key: state['ledger'][key] for key in self.ids}
+        for key, sid in self.ids.items():
+            if live.get(sid):
+                self._publish(key, [
+                    {'start': datetime.fromtimestamp(row['start'], UTC), 'state': row['state'],
+                     'sum': row['state'] + offsets[key]} for row in live[sid]
+                ])
+        await recorder.async_block_till_done()
+        self.state = dict(self.state, historical_missing=state['missing'], offsets=offsets)
+        await self.store.async_save(self.state)
+        self.async_set_updated_data(await self._values(dt_util.utcnow()))
+
+    def _publish(self, key, stats):
+        label = 'Import cost' if key == 'cost' else 'Export value'
+        async_add_external_statistics(self.hass, {
+            'statistic_id': self.ids[key], 'source': DOMAIN, 'name': f'{self.config_entry.title} {label}',
+            'unit_of_measurement': 'USD', 'unit_class': None,
+            'mean_type': StatisticMeanType.NONE, 'has_sum': True,
+        }, stats)
 
     async def _resume_replay(self):
         end = datetime.fromtimestamp(self.state['next'], UTC)
@@ -117,16 +197,16 @@ class TariffCoordinator(DataUpdateCoordinator):
                         return
             state, days, postings = await self.hass.async_add_executor_job(
                 book, self.prices, checkpoint, stop, self.tz, rows)
-            for index, (key, stat_id) in enumerate(self.ids.items(), 1):
-                label = 'Import cost' if key == 'cost' else 'Export value'
-                stats = [{'start': row[0], 'state': row[index], 'sum': row[index]} for row in postings]
-                if not checkpoint['ledger']['cycle']:
+            for field in ('offsets', 'historical_missing'):
+                if field in self.state:
+                    state[field] = self.state[field]
+            for index, key in enumerate(self.ids, 1):
+                offset = state.get('offsets', {}).get(key, 0)
+                stats = [{'start': row[0], 'state': row[index], 'sum': row[index] + offset}
+                         for row in postings]
+                if not checkpoint['ledger']['cycle'] and 'offsets' not in state:
                     stats.insert(0, {'start': start - HOUR, 'state': 0, 'sum': 0})
-                async_add_external_statistics(self.hass, {
-                    'statistic_id': stat_id, 'source': DOMAIN, 'name': f'{self.config_entry.title} {label}',
-                    'unit_of_measurement': 'USD', 'unit_class': None,
-                    'mean_type': StatisticMeanType.NONE, 'has_sum': True,
-                }, stats)
+                self._publish(key, stats)
             await recorder.async_block_till_done()
             if days:
                 history = await self.snapshots.async_load() or {}

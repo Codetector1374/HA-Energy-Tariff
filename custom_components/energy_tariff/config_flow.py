@@ -81,6 +81,7 @@ def _label(rule: Data) -> str:
     return (
         f"{rule['name']} · {rule['start']}–{rule['end']} · {months} · {days} · "
         f"${rule['delivery']} + ${rule['generation']}/kWh"
+        + (f" · dashboard ${rule['bundled']}/kWh" if "bundled" in rule else "")
     )
 
 
@@ -90,6 +91,7 @@ class _PlanEditor(ConfigEntryBaseFlow):
     _data: Data
     _plan: Data
     _original: str | None = None
+    _historical = False
     _index: int | None = None
 
     async def async_step_plan(self, user_input: Data | None = None) -> ConfigFlowResult:
@@ -103,6 +105,9 @@ class _PlanEditor(ConfigEntryBaseFlow):
             if isinstance(self, TariffConfigFlow):
                 if self._data["plans"] and start <= self._data["plans"][-1]["start"]:
                     errors["start"] = "chronological"
+            elif self._historical:
+                if start >= self._earliest():
+                    errors["start"] = "not_earlier"
             elif start <= dt_util.now().date().isoformat():
                 errors["start"] = "immutable"
             elif start != self._original and any(p["start"] == start for p in self._data["plans"]):
@@ -216,6 +221,7 @@ class _PlanEditor(ConfigEntryBaseFlow):
             vol.Required("end", default="24:00"): _choice(_HOURS[1:]),
             vol.Required("delivery", default=0): _number(),
             vol.Required("generation", default=0): _number(),
+            vol.Optional("bundled"): _number(),
         })
         return self.async_show_form(
             step_id="period", errors=errors,
@@ -299,6 +305,16 @@ class TariffOptionsFlow(_PlanEditor, OptionsFlow):
     _version: Data
     _replaced: Data | None = None
 
+    def _earliest(self):
+        return (self._data.get("historical_plans") or self._data["plans"])[0]["start"]
+
+    async def async_step_prepend(self, user_input=None):
+        source = (self._data.get("historical_plans") or self._data["plans"])[0]
+        self._historical = True
+        self._plan = {**source, "rules": list(source["rules"])}
+        self._plan.pop("start")
+        return await self.async_step_plan()
+
     async def async_step_save(self, user_input: Data | None = None) -> ConfigFlowResult:
         today = dt_util.now().date()
         plans = self._data["plans"]
@@ -306,6 +322,16 @@ class TariffOptionsFlow(_PlanEditor, OptionsFlow):
             if self._original <= today.isoformat():
                 return self.async_abort(reason="immutable")
             plans = [p for p in plans if p["start"] != self._original]
+        if self._historical:
+            if self._plan["start"] >= self._earliest():
+                return self.async_abort(reason="immutable")
+            try:
+                validate_plan(self._plan)
+            except ValueError as err:
+                return self._schedule(str(err))
+            return self._update({"historical_plans": [
+                self._plan, *self._data.get("historical_plans", [])
+            ]})
         if self._plan["start"] <= today.isoformat():
             return self.async_abort(reason="immutable")
         try:
@@ -328,6 +354,8 @@ class TariffOptionsFlow(_PlanEditor, OptionsFlow):
         self._data = dict(self.config_entry.data)
         today = dt_util.now().date().isoformat()
         options = ["history", "clone"]
+        if self._data["plans"][0]["start"] <= today:
+            options.append("prepend")
         if any(plan["start"] > today for plan in self._data["plans"]):
             options.append("edit")
         options.append("export")
@@ -351,7 +379,9 @@ class TariffOptionsFlow(_PlanEditor, OptionsFlow):
         return self.async_show_form(
             step_id="history", data_schema=vol.Schema({}),
             description_placeholders={
-                "plans": history(self._data["plans"]), "exports": history(self._data["exports"]),
+                "plans": history(self._data.get("historical_plans", []) + self._data["plans"]),
+                "exports": history(self._data["exports"]),
+                "checkpoint": self._data["plans"][0]["start"],
                 "entry_id": self.config_entry.entry_id,
             },
         )

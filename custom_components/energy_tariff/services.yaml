@@ -1,6 +1,6 @@
 recalculate:
   name: Recalculate tariff history
-  description: Reprice recorded hours from the selected local date through the last posted hour. This replaces the tariff's cost and credit history, not the physical meter data.
+  description: Choose the earliest historical plan date to backfill dashboard costs before the billing checkpoint. From the checkpoint onward, replay through the last posted hour. Physical meters are never modified.
   fields:
     entry_id:
       name: Tariff
@@ -13,6 +13,22 @@ recalculate:
       required: true
       selector:
         date:
+    previous_imports:
+      name: Previous import meters
+      description: Historical backfill only. List earlier kWh entity IDs in priority order, including retired sensors. The current meter takes priority.
+      selector:
+        text:
+          multiple: true
+    previous_exports:
+      name: Previous export meters
+      description: Historical backfill only. List earlier kWh entity IDs in priority order.
+      selector:
+        text:
+          multiple: true
+    extend_export:
+      name: Use the earliest export table for historical hours within its file coverage
+      selector:
+        boolean:
     confirm:
       name: Replace calculated history
       required: true

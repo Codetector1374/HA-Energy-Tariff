@@ -20,13 +20,19 @@ async def async_setup(hass, config):
         if not entry or entry.domain != DOMAIN or not hasattr(entry, 'runtime_data'):
             raise ServiceValidationError('Select a loaded Energy Tariff entry')
         try:
-            await entry.runtime_data.recalculate(call.data['start'])
+            await entry.runtime_data.recalculate(
+                call.data['start'], call.data.get('previous_imports', []),
+                call.data.get('previous_exports', []), call.data.get('extend_export', False),
+            )
         except (ValueError, OSError) as exc:
             raise ServiceValidationError(str(exc)) from exc
 
     async_register_admin_service(hass, DOMAIN, 'recalculate', recalculate, vol.Schema({
         vol.Required('entry_id'): cv.string,
         vol.Required('start'): cv.date,
+        vol.Optional('previous_imports'): cv.entity_ids,
+        vol.Optional('previous_exports'): cv.entity_ids,
+        vol.Optional('extend_export'): cv.boolean,
         vol.Required('confirm'): vol.In([True]),
     }))
     return True

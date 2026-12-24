@@ -127,6 +127,9 @@ def apply(
             amount = imported * _number(plan[component])
             _add(lines, component, amount)
             cost += amount
+        # A bundled quote replaces only the gross dashboard price, never bill lines.
+        if "bundled" in rule:
+            cost = imported * _number(rule["bundled"])
         _add(ledger, "cost", cost)
 
     if export_kwh:

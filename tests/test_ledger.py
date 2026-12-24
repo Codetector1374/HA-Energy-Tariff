@@ -29,6 +29,19 @@ _RULE = {"name": "Standard", "delivery": 0.2, "generation": 0.1}
 _NO_EXPORT = (0.0, 0.0)
 
 
+@pytest.mark.parametrize("price", [0, 0.25, 0.9])
+def test_bundled_price_never_changes_credit_settlement(price):
+    plan = dict(_PLAN, daily=1, adjustment=0.02, non_bypassable=0.01, bonus=0.05)
+    original = new_ledger(_CONFIG)
+    quoted = new_ledger(_CONFIG)
+    for ledger, rule in [(original, _RULE), (quoted, dict(_RULE, bundled=price))]:
+        apply(ledger, _CONFIG, datetime(2026, 3, 1), plan, rule, (0.4, 0.2), 10, 10)
+    assert quoted.pop("cost") == price * 10
+    assert original.pop("cost") == 3.3
+    assert original == quoted
+    assert quoted["bill"] == 0.8
+
+
 def test_version_change_and_restart() -> None:
     ledger = new_ledger(_CONFIG)
     early = dict(_PLAN, daily=0.4, monthly=2.0, tax_percent=10.0, bonus=0.01)

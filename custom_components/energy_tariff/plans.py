@@ -60,6 +60,8 @@ def validate_plan(plan: dict) -> None:
         for rule in sorted(plan["rules"], key=_START):
             _name(rule["name"])
             _amounts(rule, "delivery", "generation")
+            if "bundled" in rule:
+                _amounts(rule, "bundled")
             _selection(rule["months"], range(1, 13))
             _selection(rule["days"], range(8))
             start, end = rule["start"], rule["end"]

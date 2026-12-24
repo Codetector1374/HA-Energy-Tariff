@@ -49,7 +49,8 @@ class TariffSensor(CoordinatorEntity, SensorEntity):
         if key in self.coordinator.ids:
             return {'energy_statistic_id': self.coordinator.ids[key]}
         if key == 'missing':
-            return {'first_missing': self.coordinator.data['first_missing']}
+            return {'first_missing': self.coordinator.data['first_missing'],
+                    'historical_missing': self.coordinator.data['historical_missing']}
         if key == 'bill':
             return {'cycle_start': self.coordinator.data['cycle'],
                     'incomplete_hours': self.coordinator.data['missing']}
